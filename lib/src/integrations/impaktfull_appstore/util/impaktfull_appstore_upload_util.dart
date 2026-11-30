@@ -237,18 +237,24 @@ class ImpaktfullAppstoreUploadUtil {
   String _platformOf(File file) =>
       extension(file.path).toLowerCase() == '.ipa' ? 'ios' : 'android';
 
-  void _validateExtension(File file) {
-    final fileExtension = extension(
-      file.path,
-    ).replaceAll('.', '').toLowerCase();
+  void _validateExtension(File file) => validateExtension(
+    extension(file.path).replaceAll('.', '').toLowerCase(),
+  );
+
+  /// Refuses anything but an `.ipa` or an `.apk`, before any work is done.
+  ///
+  /// Public so `ciCdPlugin` can run it BEFORE the Flutter build: an Android
+  /// build that produces an app bundle would otherwise build for minutes and
+  /// only then be refused.
+  static void validateExtension(String fileExtension) {
     if (fileExtension == 'aab') {
-      // Its OWN message. An Android App Bundle is not installable on a device
-      // at all, it is what goes to Google Play, and somebody who built one has
-      // not made a typo so much as reached for the wrong artifact of a build
-      // that produced both.
+      // Its OWN message. The appstore installs an APK only: an Android App
+      // Bundle is what goes to Google Play, and somebody who built one has not
+      // made a typo so much as reached for the wrong artifact.
       throw ImpaktfullCliError(
-        'App bundles (.aab) cannot be installed on a device. Build a universal '
-        'APK and upload that instead.',
+        'The impaktfull appstore only accepts an .apk on Android, not an app '
+        'bundle (.aab). Build an APK (`flutter build apk`, or '
+        '`extension: FlutterBuildAndroidExtension.apk`) and upload that.',
       );
     }
     if (!allowedExtensions.contains(fileExtension)) {

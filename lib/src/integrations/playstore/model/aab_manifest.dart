@@ -26,7 +26,7 @@ class AabManifest {
 
   /// Decoded from the bytes rather than streamed off disk, because
   /// `decodeBytes`, `findFile` and `content` are the three archive members that
-  /// `archive` 3 and 4 both have — which is what lets this package resolve
+  /// `archive` 3 and 4 both have, which is what lets this package resolve
   /// beside one that is still held on `archive` 3.
   factory AabManifest.fromFile(File file) {
     final archive = ZipDecoder().decodeBytes(file.readAsBytesSync());

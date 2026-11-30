@@ -2,7 +2,7 @@
 title: Dart API
 ---
 
-The built-in plugins can be accessed programmatically from Dart code — no CLI invocation needed. This is useful for build scripts, custom tooling, or integrating impaktfull_cli into your own Dart application.
+The built-in plugins can be accessed programmatically from Dart code, without a CLI invocation. This is useful for build scripts, custom tooling, or integrating impaktfull_cli into your own Dart application.
 
 ## Setup
 
@@ -32,7 +32,7 @@ await cli.run((cli) async {
 
 ## CiCdPlugin
 
-`cli.ciCdPlugin` — Orchestrates full CI/CD pipelines. Combines build, sign, and upload into single calls.
+`cli.ciCdPlugin`: Orchestrates full CI/CD pipelines. Combines build, sign, and upload into single calls.
 
 ### `buildAndroid`
 
@@ -51,7 +51,7 @@ Future<void> buildAndroid({
 })
 ```
 
-Builds and optionally uploads an Android artifact. Pass an upload config to automatically push to the impaktfull appstore or the Play Store after building (App Center and the impaktfull dashboard still work but are deprecated).
+Builds and optionally uploads an Android artifact. Pass an upload config to automatically push to the impaktfull appstore or the Play Store after building (App Center and the impaktfull dashboard still work but are deprecated). The impaktfull appstore takes an APK only: pass `extension: FlutterBuildAndroidExtension.apk` with `impaktfullAppstoreUploadConfig`.
 
 ### `buildAndroidWithFlavor`
 
@@ -130,7 +130,7 @@ Returns the current `GITHUB_RUN_NUMBER` env variable as an integer, optionally i
 
 ## FlutterBuildPlugin
 
-`cli.flutterBuildPlugin` — Builds Flutter apps and returns the output file.
+`cli.flutterBuildPlugin`: Builds Flutter apps and returns the output file.
 
 ### `buildAndroid`
 
@@ -166,7 +166,7 @@ Returns the built `.ipa` or `.xcarchive` file.
 
 ## PlayStorePlugin
 
-`cli.playStorePlugin` — Uploads Android builds to the Google Play Store.
+`cli.playStorePlugin`: Uploads Android builds to the Google Play Store.
 
 ### `uploadToPlayStore`
 
@@ -185,7 +185,7 @@ Uploads the given `.aab` or `.apk` to the specified Play Store track. If `servic
 
 ## ImpaktfullAppstorePlugin
 
-`cli.impaktfullAppstorePlugin` — Uploads test builds to the impaktfull appstore. Replaces App Center Distribute, which Microsoft retired in March 2025.
+`cli.impaktfullAppstorePlugin`: Uploads test builds to the impaktfull appstore. Replaces App Center Distribute, which Microsoft retired in March 2025.
 
 ### `uploadToImpaktfullAppstore`
 
@@ -196,7 +196,7 @@ Future<ImpaktfullAppstoreBuild> uploadToImpaktfullAppstore({
 })
 ```
 
-Uploads an `.ipa` or `.apk` and returns the build once the server has finished inspecting it. Throws when the build is rejected, so a pipeline stops on an artifact nobody could have installed.
+Uploads an `.ipa` or `.apk` (never an `.aab`) and returns the build once the server has finished inspecting it. Throws when the build is rejected, so a pipeline stops on an artifact nobody could have installed.
 
 The artifact is streamed straight to storage with a presigned `PUT` and never passes through an API server, so a gigabyte does not sit in this process's heap.
 
@@ -225,6 +225,10 @@ await cli.impaktfullAppstorePlugin.uploadToImpaktfullAppstore(
 | `processingTimeout` | 10 minutes | How long to wait before giving up watching |
 | `baseUrl` | `https://appstore.impaktfull.com` | Only changed for a test instance |
 
+With `ciCdPlugin.buildAndroid` and `buildAndroidWithFlavor`, pass `extension: FlutterBuildAndroidExtension.apk` together with `impaktfullAppstoreUploadConfig`. The default is an app bundle, and the call fails before building when the appstore would refuse the result.
+
+See the [impaktfull appstore guide](/impaktfull-appstore) for setting up a key and a full CI example.
+
 **`waitForProcessing` defaults to `true` on purpose.** Nothing in the appstore is installable before the server has opened the artifact and read it, so a pipeline that does not wait has reported that a file was transferred rather than that anybody can install it.
 
 ---
@@ -233,7 +237,7 @@ await cli.impaktfullAppstorePlugin.uploadToImpaktfullAppstore(
 
 > **Deprecated.** App Center was retired by Microsoft in March 2025. Use [`ImpaktfullAppstorePlugin`](#impaktfullappstoreplugin) instead. `appCenterUploadConfig` on the `ciCdPlugin` build methods is deprecated with it.
 
-`cli.appCenterPlugin` — Uploads builds to Microsoft App Center.
+`cli.appCenterPlugin`: Uploads builds to Microsoft App Center.
 
 ### `uploadToAppCenter`
 
@@ -260,7 +264,7 @@ Future<void> cleanup()
 
 ## TestFlightPlugin
 
-`cli.testflightPlugin` — Uploads iOS builds to Apple TestFlight.
+`cli.testflightPlugin`: Uploads iOS builds to Apple TestFlight.
 
 ### `uploadToTestflightWithEmailPassword`
 
@@ -279,7 +283,7 @@ Uses `altool` under the hood. Falls back to `APPLE_EMAIL` and `APPLE_APP_SPECIFI
 
 ## OnePasswordPlugin
 
-`cli.onePasswordPlugin` — Reads secrets and files from 1Password.
+`cli.onePasswordPlugin`: Reads secrets and files from 1Password.
 
 ### `getPassword`
 
@@ -377,7 +381,7 @@ Deletes any files downloaded from 1Password that were registered for cleanup. Ca
 
 ## MacOsKeyChainPlugin
 
-`cli.macOsKeyChainPlugin` — Manages macOS keychains for code signing.
+`cli.macOsKeyChainPlugin`: Manages macOS keychains for code signing.
 
 ### `unlockKeyChain`
 
@@ -394,7 +398,7 @@ Unlocks the named keychain. Falls back to the `CI_KEYCHAIN_PASSWORD` environment
 
 ## AppleProvisioningProfilePlugin
 
-`cli.appleProvisioningProfilePlugin` — Installs Apple provisioning profiles.
+`cli.appleProvisioningProfilePlugin`: Installs Apple provisioning profiles.
 
 ### `installProvisioningProfile`
 
@@ -420,7 +424,7 @@ Scans the given directory (defaults to the current directory) for `.mobileprovis
 
 ## SlackPlugin
 
-Instantiate directly — not exposed on `ImpaktfullCli`:
+Instantiate directly, not exposed on `ImpaktfullCli`:
 
 ```dart
 final slack = SlackPlugin(processRunner: cli.processRunner);
@@ -440,7 +444,7 @@ Future<void> sendMessage({
 
 ## GitPlugin
 
-Instantiate directly — not exposed on `ImpaktfullCli`:
+Instantiate directly, not exposed on `ImpaktfullCli`:
 
 ```dart
 final git = GitPlugin(processRunner: cli.processRunner);
@@ -472,7 +476,7 @@ Future<bool> isGitProject()
 
 ## TestCoveragePlugin
 
-Instantiate directly — not exposed on `ImpaktfullCli`:
+Instantiate directly, not exposed on `ImpaktfullCli`:
 
 ```dart
 final coverage = TestCoveragePlugin(processRunner: cli.processRunner);
@@ -498,7 +502,7 @@ Runs tests, generates an lcov report, and returns a `TestCoverageReport` with th
 
 > **Deprecated.** App Testing in the impaktfull dashboard is replaced by the impaktfull appstore. Use [`ImpaktfullAppstorePlugin`](#impaktfullappstoreplugin) instead. `impaktfullDashboardUploadConfig` on the `ciCdPlugin` build methods is deprecated with it.
 
-Instantiate directly — not exposed on `ImpaktfullCli`:
+Instantiate directly, not exposed on `ImpaktfullCli`:
 
 ```dart
 final dashboard = ImpaktfullDashboardPlugin(processRunner: cli.processRunner);

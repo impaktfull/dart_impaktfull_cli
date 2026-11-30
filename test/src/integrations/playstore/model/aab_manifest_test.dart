@@ -115,7 +115,7 @@ List<int> _varint(int value) {
   return bytes;
 }
 
-/// Built with `addFile`, the `ArchiveFile` constructor and `encode` — the
+/// Built with `addFile`, the `ArchiveFile` constructor and `encode`: the
 /// members `archive` 3 and 4 both have, so the suite runs on either.
 ///
 /// `encode` answers `List<int>?` on 3 and `List<int>` on 4, so the result is

@@ -1,0 +1,166 @@
+---
+title: impaktfull appstore
+description: Upload test builds from CI to the impaktfull appstore
+---
+
+The [impaktfull appstore](https://appstore.impaktfull.com) is where testers install iOS and Android test builds. It replaces App Center Distribute, which Microsoft retired in March 2025, and the App Testing upload in the impaktfull dashboard.
+
+impaktfull CLI uploads a build in one step, from the command line or from a Dart build script, and waits until the appstore has checked that the build can be installed.
+
+## What you can upload
+
+| Platform | File | Notes |
+| --- | --- | --- |
+| iOS | `.ipa` | Signed ad hoc, development or enterprise |
+| Android | `.apk` | Only an APK. An app bundle (`.aab`) is refused: it is what goes to Google Play and cannot be installed on a device |
+
+The platform comes from the file extension, so `--environment alpha` with an `.apk` always means the Android `alpha` environment, even when iOS has an `alpha` too.
+
+## 1. Create an upload key
+
+1. Open the app in the appstore and go to **Settings**.
+2. Create an upload key. Choose the environments it may upload to, or all of them.
+3. Copy the key. It is shown once and starts with `if_appstore_`.
+
+Store it as a secret in your CI, named `IMPAKTFULL_APPSTORE_UPLOAD_KEY`. The CLI reads it from that environment variable only. There is no flag for it, so it never ends up in a pipeline file, a shell history or a log.
+
+The key belongs to one app. There is no app id to configure: the key decides which app a build goes to.
+
+> Keys created before the `if_appstore_` prefix start with `imp_appstore_ci_`. They keep working until you rotate or revoke them.
+
+## 2. Upload from the command line
+
+```bash
+dart pub global activate impaktfull_cli
+
+export IMPAKTFULL_APPSTORE_UPLOAD_KEY=if_appstore_...   # a CI secret
+impaktfull_cli appstore upload \
+  --environment staging \
+  --file build/app/outputs/flutter-apk/app-staging-release.apk \
+  --releaseNotes "Fixes login on iPad"
+```
+
+| Option | Required | Default | What it does |
+| --- | --- | --- | --- |
+| `--file` | yes | | The `.ipa` or `.apk` to upload |
+| `--environment` | yes | | The environment name, for example `staging` |
+| `--releaseNotes` | no | | Shown to testers on the build page and in the email they get |
+| `--url` | no | `https://appstore.impaktfull.com` | Only for another appstore instance |
+| `--[no-]wait` | no | `--wait` | Wait until the appstore has checked the build |
+
+When it succeeds it prints the version and a link to the build page:
+
+```
+Build 1.4.0 (52) is ready!!! 🎉🎉🎉
+https://appstore.impaktfull.com/b/3f0c...
+```
+
+## 3. Or upload from a Dart build script
+
+`ciCdPlugin` builds the flavor and uploads the result in one call.
+
+```dart
+import 'package:impaktfull_cli/impaktfull_cli.dart';
+
+Future<void> main(List<String> args) async {
+  final cli = ImpaktfullCli(arguments: args);
+  await cli.run((cli) async {
+    final appstore = ImpaktfullAppstoreUploadConfig(
+      credentials: ImpaktfullAppstoreCredentials.fromEnvironment(),
+      environmentName: 'staging',
+      releaseNotes: 'Fixes login on iPad',
+    );
+
+    await cli.ciCdPlugin.buildIosWithFlavor(
+      flavor: 'staging',
+      impaktfullAppstoreUploadConfig: appstore,
+    );
+
+    await cli.ciCdPlugin.buildAndroidWithFlavor(
+      flavor: 'staging',
+      // Required: the Android build defaults to an app bundle, which the
+      // appstore does not accept.
+      extension: FlutterBuildAndroidExtension.apk,
+      impaktfullAppstoreUploadConfig: appstore,
+    );
+  });
+}
+```
+
+Without `extension: FlutterBuildAndroidExtension.apk` the Android call fails at once, before the Flutter build starts.
+
+A Play Store upload needs an app bundle and the appstore needs an APK, so they cannot share one `buildAndroid` call. Build twice, once per artifact.
+
+To upload a file you already built, call the plugin directly:
+
+```dart
+await cli.impaktfullAppstorePlugin.uploadToImpaktfullAppstore(
+  file: File('build/ios/ipa/app.ipa'),
+  config: ImpaktfullAppstoreUploadConfig(
+    credentials: ImpaktfullAppstoreCredentials.fromEnvironment(),
+    environmentName: 'staging',
+  ),
+);
+```
+
+See the [Dart API](/dart-api#impaktfullappstoreplugin) for every field of `ImpaktfullAppstoreUploadConfig`.
+
+## GitHub Actions example
+
+```yaml
+- name: Upload to the impaktfull appstore
+  env:
+    IMPAKTFULL_APPSTORE_UPLOAD_KEY: ${{ secrets.IMPAKTFULL_APPSTORE_UPLOAD_KEY }}
+  run: |
+    impaktfull_cli appstore upload \
+      --environment staging \
+      --file build/app/outputs/flutter-apk/app-staging-release.apk
+```
+
+## What happens during an upload
+
+1. **The key is checked** and the environment is looked up. A typo such as `stagng` fails here, in a second, and the message lists the environments this key may upload to.
+2. **The checksum is calculated.** Uploading the same file twice gives the same build back instead of a copy, so retrying a CI step that already succeeded is free.
+3. **The file is uploaded** straight to storage, streamed from disk. It never passes through the appstore server and is never held in memory as a whole, so a large IPA does not run a CI runner out of memory.
+4. **The appstore checks the build**: that it is signed, that the app id matches the environment, which devices an ad hoc profile includes. The CLI waits for this by default.
+5. **Testers are notified** once the build is ready. Tester groups set to manual distribution in the appstore get it only when somebody releases it to them.
+
+If the upload is interrupted, the CLI cancels the build, so it does not keep counting against the app's limit of uploads in progress.
+
+## Build page links back to CI
+
+On GitHub Actions, GitLab CI, CircleCI and Bitrise the CLI sends the commit, the branch and a link to the CI run along with the build. The build page shows them, so a tester can see which commit they are testing. Nothing has to be configured.
+
+## When an upload fails
+
+| Message | Cause | Fix |
+| --- | --- | --- |
+| `the upload key in IMPAKTFULL_APPSTORE_UPLOAD_KEY was refused` | The key is mistyped, revoked, expired, or for another appstore | Create a new key and update the CI secret |
+| `` `stagng` is not a android environment this upload key can write to `` | The environment name is wrong, or the key may not upload there | Use one of the listed names, or widen the key's environments |
+| `` `alpha` exists but not for ios `` | The right name, the wrong file | Upload the build for the other platform, or create the environment |
+| `The impaktfull appstore only accepts an .apk` | An app bundle was uploaded or built | Build an APK |
+| `The build was rejected: ...` | The appstore opened the build and found a problem, for example a missing provisioning profile or an app id that does not match | Fix the build; the message names the problem |
+| `The build is still processing after 10 minutes` | Checking took longer than the wait | Nothing is lost; open the printed link to follow it |
+
+## Moving from App Center or the impaktfull dashboard
+
+`appCenterUploadConfig` and `impaktfullDashboardUploadConfig` still work but are deprecated. Replace them with `impaktfullAppstoreUploadConfig`:
+
+```dart
+// Before
+await cli.ciCdPlugin.buildIosWithFlavor(
+  flavor: 'staging',
+  appCenterUploadConfig: AppCenterUploadConfig(/* ... */),
+);
+
+// After
+await cli.ciCdPlugin.buildIosWithFlavor(
+  flavor: 'staging',
+  impaktfullAppstoreUploadConfig: ImpaktfullAppstoreUploadConfig(
+    credentials: ImpaktfullAppstoreCredentials.fromEnvironment(),
+    environmentName: 'staging',
+  ),
+);
+```
+
+On Android, also pass `extension: FlutterBuildAndroidExtension.apk`.

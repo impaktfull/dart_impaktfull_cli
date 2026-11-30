@@ -18,6 +18,7 @@ import 'package:impaktfull_cli/src/integrations/git/plugin/git_plugin.dart';
 import 'package:impaktfull_cli/src/integrations/impaktfull_dashboard/model/impaktfull_dashboard_app_testing_version_upload_config.dart';
 import 'package:impaktfull_cli/src/integrations/impaktfull_appstore/model/impaktfull_appstore_upload_config.dart';
 import 'package:impaktfull_cli/src/integrations/impaktfull_appstore/plugin/impaktfull_appstore_plugin.dart';
+import 'package:impaktfull_cli/src/integrations/impaktfull_appstore/util/impaktfull_appstore_upload_util.dart';
 import 'package:impaktfull_cli/src/integrations/impaktfull_dashboard/plugin/impaktfull_dashboard_plugin.dart';
 import 'package:impaktfull_cli/src/integrations/one_password/plugin/one_password_plugin.dart';
 import 'package:impaktfull_cli/src/integrations/playstore/model/playstore_upload_config.dart';
@@ -169,6 +170,11 @@ class CiCdPlugin extends ImpaktfullCliPlugin {
     impaktfullDashboardUploadConfig,
     ImpaktfullAppstoreUploadConfig? impaktfullAppstoreUploadConfig,
   }) async {
+    // Before the build, not after it: the appstore takes an APK only, and an
+    // app bundle would be refused only once minutes of building are spent.
+    if (impaktfullAppstoreUploadConfig != null) {
+      ImpaktfullAppstoreUploadUtil.validateExtension(extension.fileExtension);
+    }
     ImpaktfullCliEnvironment.requiresInstalledTools([CliTool.flutter]);
     final file = await flutterBuildPlugin.buildAndroid(
       flavor: flavor,

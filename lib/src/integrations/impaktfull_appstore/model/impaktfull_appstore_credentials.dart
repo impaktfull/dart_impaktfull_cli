@@ -8,7 +8,9 @@ import 'package:impaktfull_cli/src/core/util/args/env/impaktfull_cli_environment
 /// store can drift apart, and the result is a build uploaded into the wrong
 /// product.
 class ImpaktfullAppstoreCredentials {
-  /// Starts with `ifas_uk_`. Created in the app's settings and shown once.
+  /// Starts with `if_appstore_`. Older keys start with `imp_appstore_ci_` and
+  /// keep working. Created in the app's settings in the appstore and shown
+  /// once.
   final Secret uploadKey;
 
   const ImpaktfullAppstoreCredentials({

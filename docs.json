@@ -32,11 +32,18 @@
       ]
     },
     {
+      "group": "Guides",
+      "pages": [
+        { "title": "📲 impaktfull appstore", "href": "/impaktfull-appstore" }
+      ]
+    },
+    {
       "group": "Commands",
       "pages": [
         { "title": "📋 All Commands", "href": "/commands/index" },
         { "title": "🤖 android", "href": "/commands/android" },
         { "title": "🍎 apple", "href": "/commands/apple" },
+        { "title": "📲 appstore", "href": "/commands/appstore" },
         { "title": "🔄 ci_cd", "href": "/commands/ci_cd" },
         { "title": "📦 open_source", "href": "/commands/open_source" },
         { "title": "💬 slack", "href": "/commands/slack" },

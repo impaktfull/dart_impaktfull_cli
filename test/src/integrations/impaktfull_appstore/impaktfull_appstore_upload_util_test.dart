@@ -28,7 +28,7 @@ void main() {
 
   ImpaktfullAppstoreUploadConfig config() => ImpaktfullAppstoreUploadConfig(
     credentials: ImpaktfullAppstoreCredentials(
-      uploadKey: Secret('ifas_uk_test'),
+      uploadKey: Secret('if_appstore_test'),
     ),
     environmentName: 'staging',
   );
@@ -47,10 +47,25 @@ void main() {
           isA<ImpaktfullCliError>().having(
             (error) => error.message,
             'message',
-            allOf(contains('.aab'), contains('universal')),
+            allOf(contains('.aab'), contains('only accepts an .apk')),
           ),
         ),
       );
+    });
+
+    test('an Android build for the appstore has to be an APK', () {
+      // What ciCdPlugin checks BEFORE the Flutter build, so an app bundle is
+      // refused in a second rather than after minutes of building.
+      expect(
+        () => ImpaktfullAppstoreUploadUtil.validateExtension(
+          FlutterBuildAndroidExtension.aab.fileExtension,
+        ),
+        throwsA(isA<ImpaktfullCliError>()),
+      );
+      ImpaktfullAppstoreUploadUtil.validateExtension(
+        FlutterBuildAndroidExtension.apk.fileExtension,
+      );
+      ImpaktfullAppstoreUploadUtil.validateExtension('ipa');
     });
 
     test('an unrelated extension is refused', () async {
@@ -213,9 +228,9 @@ void main() {
       // a verbose CI run from printing the credential into a log somebody else
       // can read.
       final credentials = ImpaktfullAppstoreCredentials(
-        uploadKey: Secret('ifas_uk_supersecret'),
+        uploadKey: Secret('if_appstore_supersecret'),
       );
-      expect(credentials.uploadKey.value, 'ifas_uk_supersecret');
+      expect(credentials.uploadKey.value, 'if_appstore_supersecret');
     });
   });
 
@@ -235,7 +250,7 @@ void main() {
     test('a refused key names the variable, not the web session', () async {
       final api = ImpaktfullAppstoreApi(
         baseUrl: Uri.parse('https://appstore.example.test'),
-        uploadKey: Secret('ifas_uk_wrong'),
+        uploadKey: Secret('if_appstore_wrong'),
         client: MockClient(
           (_) async => http.Response(
             jsonEncode({
