@@ -140,6 +140,9 @@ On GitHub Actions, GitLab CI, CircleCI and Bitrise the CLI sends the commit, the
 | `` `alpha` exists but not for ios `` | The right name, the wrong file | Upload the build for the other platform, or create the environment |
 | `The impaktfull appstore only accepts an .apk` | An app bundle was uploaded or built | Build an APK |
 | `The build was rejected: ...` | The appstore opened the build and found a problem, for example a missing provisioning profile or an app id that does not match | Fix the build; the message names the problem |
+| `too_many_builds_today` | This upload key created 50 builds in the last 24 hours | Wait, or give a busy pipeline its own key. If you did not expect it, revoke the key: it may have leaked |
+| `too_many_pending_uploads` | The app already has 5 uploads that were started but not finished | Wait for them to finish; an interrupted upload is cancelled by the CLI, a stuck one expires after an hour |
+| `too many failed upload key attempts from this address` | Your network sent 20 unknown keys in a minute, usually a wrong secret retried in a loop | Fix `IMPAKTFULL_APPSTORE_UPLOAD_KEY`; the address is let through again after a minute |
 | `The build is still processing after 10 minutes` | Checking took longer than the wait | Nothing is lost; open the printed link to follow it |
 
 ## Moving from App Center or the impaktfull dashboard
