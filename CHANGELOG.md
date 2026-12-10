@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/impaktfull/dart_impaktfull_cli/compare/v1.1.0...v1.1.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* a failed command shows the end of its output and the signal that killed it ([#80](https://github.com/impaktfull/dart_impaktfull_cli/issues/80)) ([b294119](https://github.com/impaktfull/dart_impaktfull_cli/commit/b2941190228881d4a9b5326077bb378730f7c418))
+
 ## [1.1.0](https://github.com/impaktfull/dart_impaktfull_cli/compare/v1.0.3...v1.1.0) (2026-11-30)
 
 
