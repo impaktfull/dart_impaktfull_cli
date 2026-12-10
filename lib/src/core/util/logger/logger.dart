@@ -111,6 +111,19 @@ class ImpaktfullCliLogger {
       }
     }
     sb.writeln(error.message);
+    // Without verbose logging the command's output was never printed: show
+    // its end, where tools like Gradle and xcodebuild explain the failure.
+    if (error is ImpaktfullCliProcessRunnerError && !_verbose) {
+      final tail = error.logOutputTail();
+      if (tail.isNotEmpty) {
+        sb.writeln(_seperatorSingleLine);
+        sb.writeln('The last ${tail.length} lines of its output:');
+        sb.writeln();
+        for (final line in tail) {
+          sb.writeln(line);
+        }
+      }
+    }
     sb.writeln(_seperator);
     if (error is ImpaktfullCliArgumentError) {
       sb.writeln('Usage:');

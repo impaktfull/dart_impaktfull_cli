@@ -28,6 +28,14 @@ void main(List<String> args) {
     case 'exit':
       stderr.writeln('something failed');
       exit(3);
+    case 'secret':
+      stdout.writeln('the secret is hunter2');
+      stderr.writeln('could not use it');
+      exit(1);
+    case 'kill':
+      stdout.writeln('about to be killed');
+      Process.killPid(pid, ProcessSignal.sigkill);
+      sleep(const Duration(seconds: 5));
   }
 }
 ''');
@@ -69,6 +77,48 @@ void main(List<String> args) {
         ),
       );
     });
+
+    test('keeps a masked stream out of the output it may print', () async {
+      expect(
+        () => processRunner.runProcess([
+          dart,
+          script,
+          'secret',
+        ], maskOutput: true),
+        throwsA(
+          isA<ImpaktfullCliProcessRunnerError>()
+              .having((e) => e.errorOutput, 'errorOutput', contains('hunter2'))
+              .having(
+                (e) => e.logOutput,
+                'logOutput',
+                isNot(contains('hunter2')),
+              )
+              .having(
+                (e) => e.logOutput,
+                'logOutput',
+                contains('could not use it'),
+              )
+              .having((e) => e.logOutput, 'logOutput', contains('****')),
+        ),
+      );
+    });
+
+    test('names the signal that killed the process', () async {
+      expect(
+        () => processRunner.runProcess([dart, script, 'kill']),
+        throwsA(
+          isA<ImpaktfullCliProcessRunnerError>()
+              .having(
+                (e) => e.message,
+                'message',
+                contains('was killed by SIGKILL (signal 9)'),
+              )
+              .having((e) => e.logOutputTail(), 'logOutputTail', [
+                'about to be killed',
+              ]),
+        ),
+      );
+    }, skip: Platform.isWindows ? 'Windows has no signals' : false);
 
     test('finds executables in the paths added to PATH', () async {
       final binDir = Directory(join(tempDir.path, 'bin'))..createSync();
@@ -166,6 +216,48 @@ void main(List<String> args) {
         isWindows: false,
       );
       expect(path, '/opt/flutter/bin');
+    });
+  });
+
+  group('describeExitCode', () {
+    test('an exit code', () {
+      expect(describeExitCode(3), 'exited with code 3');
+    });
+
+    test('a kill', () {
+      expect(
+        describeExitCode(-9),
+        Platform.isWindows
+            ? 'exited with code -9'
+            : startsWith(
+                'was killed by SIGKILL (signal 9): it did not fail by itself',
+              ),
+      );
+    });
+
+    test('a signal without a name', () {
+      expect(
+        describeExitCode(-40),
+        Platform.isWindows ? 'exited with code -40' : 'was killed by signal 40',
+      );
+    });
+  });
+
+  group('logOutputTail', () {
+    test('the last lines, without trailing empty lines', () {
+      final error = ImpaktfullCliProcessRunnerError(
+        'failed',
+        '',
+        logOutput: '${List.generate(100, (i) => 'line $i').join('\n')}\n\n',
+      );
+      expect(error.logOutputTail(count: 3), ['line 97', 'line 98', 'line 99']);
+    });
+
+    test('nothing for no output', () {
+      expect(
+        ImpaktfullCliProcessRunnerError('failed', '').logOutputTail(),
+        isEmpty,
+      );
     });
   });
 }
