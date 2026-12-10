@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/impaktfull/dart_impaktfull_cli/compare/v1.1.1...v1.1.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **testflight:** start altool with /dev/null as its stdin ([#82](https://github.com/impaktfull/dart_impaktfull_cli/issues/82)) ([e0d51b7](https://github.com/impaktfull/dart_impaktfull_cli/commit/e0d51b7e4d827c7e3722bf05eef4f83a13187bb4))
+
 ## [1.1.1](https://github.com/impaktfull/dart_impaktfull_cli/compare/v1.1.0...v1.1.1) (2026-12-10)
 
 
