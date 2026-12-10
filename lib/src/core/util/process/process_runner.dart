@@ -137,6 +137,8 @@ class CliProcessRunner extends ProcessRunner {
       mode: mode,
     );
     final stringBuffer = StringBuffer();
+    // What a failure may print: a masked stream's lines are `****` here.
+    final logBuffer = StringBuffer();
     // Decode the stream instead of every chunk on its own: a chunk can end in
     // the middle of a multi-byte character or a line.
     Future<void> collect(Stream<List<int>> stream, {required bool mask}) =>
@@ -145,6 +147,7 @@ class CliProcessRunner extends ProcessRunner {
             .transform(const LineSplitter())
             .forEach((line) {
               stringBuffer.writeln(line);
+              logBuffer.writeln(mask ? '****' : line);
               ImpaktfullCliLogger.verboseMasked(line, mask: mask);
             });
 
@@ -163,8 +166,9 @@ class CliProcessRunner extends ProcessRunner {
     final fullOutput = stringBuffer.toString().trim();
     if (exitCode != 0) {
       throw ImpaktfullCliProcessRunnerError(
-        '`$fullCommand` exited with code $exitCode',
+        '`$fullCommand` ${describeExitCode(exitCode)}',
         fullOutput,
+        logOutput: logBuffer.toString(),
       );
     }
     return fullOutput;
@@ -202,3 +206,32 @@ class CliProcessRunner extends ProcessRunner {
     await requestSudo();
   }
 }
+
+/// Why a process stopped, for an error message. On macOS and Linux a negative
+/// exit code is the signal that killed the process: `-9` is a SIGKILL, which
+/// the process cannot catch (the system running out of memory, or something
+/// else ending it), not an error the tool reported itself.
+String describeExitCode(int exitCode) {
+  if (exitCode >= 0 || Platform.isWindows) return 'exited with code $exitCode';
+  final signal = -exitCode;
+  final name = _signalNames[signal];
+  final description = name == null
+      ? 'signal $signal'
+      : '$name (signal $signal)';
+  final hint = signal == 9
+      ? ': it did not fail by itself, something ended it, like the system running out of memory'
+      : '';
+  return 'was killed by $description$hint';
+}
+
+const _signalNames = {
+  1: 'SIGHUP',
+  2: 'SIGINT',
+  3: 'SIGQUIT',
+  6: 'SIGABRT',
+  9: 'SIGKILL',
+  11: 'SIGSEGV',
+  13: 'SIGPIPE',
+  14: 'SIGALRM',
+  15: 'SIGTERM',
+};
