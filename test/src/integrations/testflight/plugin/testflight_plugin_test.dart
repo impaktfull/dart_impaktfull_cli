@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:impaktfull_cli/src/integrations/testflight/plugin/testflight_plugin.dart';
 import 'package:test/test.dart';
 
@@ -36,5 +38,26 @@ UPLOAD FAILED with 1 error''';
         'The bundle version must be higher than the previously uploaded version',
       );
     });
+  });
+
+  group('TestFlightPlugin.withStdinFromDevNull', () {
+    test(
+      'runs the command with /dev/null as its stdin, its arguments untouched',
+      () async {
+        if (Platform.isWindows) return;
+        final command = TestFlightPlugin.withStdinFromDevNull([
+          '/bin/sh',
+          '-c',
+          r'[ "$(stat -L -f %Hr:%Lr /dev/fd/0 2>/dev/null || stat -L -c %t:%T /dev/fd/0)" = "$(stat -L -f %Hr:%Lr /dev/null 2>/dev/null || stat -L -c %t:%T /dev/null)" ] && printf "%s|" "$@"',
+          'sh',
+          'a b',
+          r'$HOME',
+          "it's",
+        ]);
+        final result = await Process.run(command.first, command.sublist(1));
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect(result.stdout, r"a b|$HOME|it's|");
+      },
+    );
   });
 }
