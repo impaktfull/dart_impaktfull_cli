@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:impaktfull_cli/src/integrations/testflight/plugin/testflight_plugin.dart';
@@ -45,18 +46,29 @@ UPLOAD FAILED with 1 error''';
       'runs the command with /dev/null as its stdin, its arguments untouched',
       () async {
         if (Platform.isWindows) return;
+        // `cat` reads its stdin to the end. From /dev/null that ends at once;
+        // from the pipe Process.start gives it, which this test never closes,
+        // it would never end.
         final command = TestFlightPlugin.withStdinFromDevNull([
           '/bin/sh',
           '-c',
-          r'[ "$(stat -L -f %Hr:%Lr /dev/fd/0 2>/dev/null || stat -L -c %t:%T /dev/fd/0)" = "$(stat -L -f %Hr:%Lr /dev/null 2>/dev/null || stat -L -c %t:%T /dev/null)" ] && printf "%s|" "$@"',
+          r'cat; printf "%s|" "$@"',
           'sh',
           'a b',
           r'$HOME',
           "it's",
         ]);
-        final result = await Process.run(command.first, command.sublist(1));
-        expect(result.exitCode, 0, reason: '${result.stderr}');
-        expect(result.stdout, r"a b|$HOME|it's|");
+        final process = await Process.start(command.first, command.sublist(1));
+        final stdout = process.stdout.transform(utf8.decoder).join();
+        final exitCode = await process.exitCode.timeout(
+          const Duration(seconds: 10),
+          onTimeout: () {
+            process.kill();
+            fail('the command still waits on its stdin');
+          },
+        );
+        expect(exitCode, 0);
+        expect(await stdout, r"a b|$HOME|it's|");
       },
     );
   });
