@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:impaktfull_cli/src/integrations/testflight/plugin/testflight_plugin.dart';
 import 'package:test/test.dart';
 
@@ -36,5 +39,37 @@ UPLOAD FAILED with 1 error''';
         'The bundle version must be higher than the previously uploaded version',
       );
     });
+  });
+
+  group('TestFlightPlugin.withStdinFromDevNull', () {
+    test(
+      'runs the command with /dev/null as its stdin, its arguments untouched',
+      () async {
+        if (Platform.isWindows) return;
+        // `cat` reads its stdin to the end. From /dev/null that ends at once;
+        // from the pipe Process.start gives it, which this test never closes,
+        // it would never end.
+        final command = TestFlightPlugin.withStdinFromDevNull([
+          '/bin/sh',
+          '-c',
+          r'cat; printf "%s|" "$@"',
+          'sh',
+          'a b',
+          r'$HOME',
+          "it's",
+        ]);
+        final process = await Process.start(command.first, command.sublist(1));
+        final stdout = process.stdout.transform(utf8.decoder).join();
+        final exitCode = await process.exitCode.timeout(
+          const Duration(seconds: 10),
+          onTimeout: () {
+            process.kill();
+            fail('the command still waits on its stdin');
+          },
+        );
+        expect(exitCode, 0);
+        expect(await stdout, r"a b|$HOME|it's|");
+      },
+    );
   });
 }

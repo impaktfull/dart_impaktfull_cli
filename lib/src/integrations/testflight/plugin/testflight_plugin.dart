@@ -54,18 +54,20 @@ class TestFlightPlugin extends ImpaktfullCliPlugin {
     ImpaktfullCliLogger.startSpinner('Uploading');
     final String output;
     try {
-      output = await processRunner.runProcess([
-        aToolFile.path,
-        '--upload-app',
-        '--file',
-        file.path,
-        '--username',
-        email,
-        '--password',
-        appSpecificPassword.value,
-        '--type',
-        type,
-      ]);
+      output = await processRunner.runProcess(
+        withStdinFromDevNull([
+          aToolFile.path,
+          '--upload-app',
+          '--file',
+          file.path,
+          '--username',
+          email,
+          '--password',
+          appSpecificPassword.value,
+          '--type',
+          type,
+        ]),
+      );
     } on ImpaktfullCliProcessRunnerError catch (error) {
       throw knownUploadError(error.errorOutput) ?? error;
     }
@@ -75,6 +77,22 @@ class TestFlightPlugin extends ImpaktfullCliPlugin {
     if (error != null) throw error;
     ImpaktfullCliLogger.clearSpinnerPrefix();
   }
+
+  /// [command], started with `/dev/null` as its stdin.
+  ///
+  /// altool unpacks the .ipa with a helper process, and starting that helper
+  /// `dup`s altool's stdin (fd 0). Started without a stdin, fd 0 is free, macOS
+  /// hands it to one of altool's guarded descriptors, and the `dup` breaks the
+  /// guard: the kernel kills altool with SIGKILL (EXC_GUARD, "DUP on file
+  /// descriptor 0") after it has signed in, without a line of output. That is
+  /// what happened on CI runners. `exec` keeps altool the process we wait on,
+  /// and `$0`/`$@` pass every argument through untouched, whatever it holds.
+  static List<String> withStdinFromDevNull(List<String> command) => [
+    '/bin/sh',
+    '-c',
+    r'exec "$0" "$@" < /dev/null',
+    ...command,
+  ];
 
   /// The error for a failure altool is known to report, or null.
   @visibleForTesting
